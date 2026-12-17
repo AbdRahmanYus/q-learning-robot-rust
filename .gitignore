@@ -1,0 +1,22 @@
+# Rust build output
+/target/
+
+# Cargo lock is committed for binaries
+# Cargo.lock
+
+# CSV training logs (generated at runtime)
+*.csv
+
+# VS Code
+.vscode/
+
+# JetBrains / CLion
+.idea/
+*.iml
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
