@@ -201,9 +201,7 @@ mod tests {
         //  . . G
         use Cell::*;
         let cells = vec![
-            Empty, Empty, Empty,
-            Empty, Obstacle, Empty,
-            Empty, Empty, Goal,
+            Empty, Empty, Empty, Empty, Obstacle, Empty, Empty, Empty, Goal,
         ];
         Environment::new(3, 3, cells, 0)
     }
@@ -214,11 +212,7 @@ mod tests {
         //  . . .
         //  . . G
         use Cell::*;
-        let cells = vec![
-            Empty, Wall, Empty,
-            Empty, Empty, Empty,
-            Empty, Empty, Goal,
-        ];
+        let cells = vec![Empty, Wall, Empty, Empty, Empty, Empty, Empty, Empty, Goal];
         Environment::new(3, 3, cells, 0)
     }
 

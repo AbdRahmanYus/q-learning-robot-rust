@@ -8,7 +8,8 @@
 *.csv
 
 # Generated plots (commit manually if you want them in the repo)
-learning_curve.png
+# learning_curve.png is committed — remove the line below to exclude it
+# learning_curve.png
 
 # VS Code
 .vscode/

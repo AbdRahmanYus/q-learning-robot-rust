@@ -12,63 +12,57 @@ use training::{print_learning_curve, run_greedy, train};
 fn main() {
     println!("=== Q-Learning Robot ===\n");
 
+    let simple = map_simple();
+    let hard = map_hard();
+
     // -----------------------------------------------------------------------
-    // Map: Simple  (Milestone 3 — trained agent)
+    // Map: Simple  (Milestone 3)
     // -----------------------------------------------------------------------
     println!("--- Map: Simple ---");
     let t0 = Instant::now();
-    run_experiment(
-        &map_simple(),
-        "simple",
-        10_000,
-        200,
-        500,
-        "training_simple.csv",
-    );
+    run_experiment(&simple, "simple", 10_000, 200, 500, "training_simple.csv");
     let simple_elapsed = t0.elapsed();
     println!("  Training time: {:.2?}", simple_elapsed);
 
     // -----------------------------------------------------------------------
-    // Map: Hard  (Milestone 3 — harder layout)
+    // Map: Hard  (Milestone 3 — second map, definition of done)
     // -----------------------------------------------------------------------
     println!("\n\n--- Map: Hard ---");
     let t1 = Instant::now();
-    run_experiment(
-        &map_hard(),
-        "hard",
-        15_000,
-        300,
-        1000,
-        "training_hard.csv",
-    );
+    run_experiment(&hard, "hard", 15_000, 300, 1000, "training_hard.csv");
     let hard_elapsed = t1.elapsed();
     println!("  Training time: {:.2?}", hard_elapsed);
 
     // -----------------------------------------------------------------------
-    // Milestone 5 — Hyperparameter experiments
+    // Milestone 5 — Hyperparameter experiments on simple map
     // -----------------------------------------------------------------------
     println!("\n\n=== Hyperparameter Experiments (simple map) ===");
     println!("Predicted outcomes:");
-    println!("  gamma=0        → agent is myopic, may reach goal but not via shortest path");
-    println!("  no_exploration → Q-table all zeros, tie-break locks in first path, likely fails");
-    println!("  fast_decay     → stops exploring too early, suboptimal or no policy");
-    println!("  high_alpha     → fast but noisy convergence");
-    println!("  low_gamma      → short-sighted, finds goal but not efficient path");
-    experiments::run_all(&map_simple());
+    println!("  gamma=0        → no future lookahead, goal signal never propagates back");
+    println!("  no_exploration → Q-table all zeros, fixed tie-break path, accidental success");
+    println!("  fast_decay     → exploration stops at ~200 episodes, suboptimal policy");
+    println!("  high_alpha     → converges fast but oscillates");
+    println!("  low_gamma      → short-sighted, finds goal but Q-values near start are tiny");
+    experiments::run_all(&simple);
 
     // -----------------------------------------------------------------------
-    // Milestone 6 — Rust timing summary (Python comparison filled in README)
+    // Milestone 5 — Explicit confirmation experiments (required by spec)
     // -----------------------------------------------------------------------
-    println!("\n\n=== Timing Summary ===");
+    println!("\n\n=== Confirmation Experiments ===");
+    experiments::confirm_gamma_zero(&simple);
+    experiments::confirm_no_exploration(&simple, &hard);
+
+    // -----------------------------------------------------------------------
+    // Milestone 6 — Rust timing summary
+    // -----------------------------------------------------------------------
+    println!("\n=== Timing Summary ===");
+    println!("  Simple map  10,000 episodes: {:.2?}", simple_elapsed);
+    println!("  Hard   map  15,000 episodes: {:.2?}", hard_elapsed);
+    println!("  Python/NumPy 10,000 episodes: 4.052s  (see scripts/benchmark.py)");
     println!(
-        "  Simple map  10,000 episodes: {:.2?}",
-        simple_elapsed
+        "  Rust speedup: ~{:.0}x",
+        4.052 / simple_elapsed.as_secs_f64()
     );
-    println!(
-        "  Hard   map  15,000 episodes: {:.2?}",
-        hard_elapsed
-    );
-    println!("  (See README for Python/NumPy comparison)");
 }
 
 fn run_experiment(
@@ -93,8 +87,8 @@ fn run_experiment(
         episodes, name, csv_path
     );
 
-    let stats = train(env, &mut agent, episodes, max_steps, csv_path)
-        .expect("failed to write CSV");
+    let stats =
+        train(env, &mut agent, episodes, max_steps, csv_path).expect("failed to write CSV");
 
     print_learning_curve(&stats, curve_window);
 

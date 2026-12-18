@@ -199,4 +199,4 @@ if __name__ == "__main__":
     out = Path("learning_curve.png")
     plt.savefig(out, dpi=150)
     print(f"\n  Learning curve saved to {out}")
-    plt.show()
+    # plt.show()  # commented out for non-interactive/CI use

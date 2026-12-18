@@ -96,7 +96,14 @@ impl Agent {
     ///
     /// When the episode is done there is no next state to bootstrap from,
     /// so the target is just `r` (i.e. max Q(s', ·) = 0).
-    pub fn update(&mut self, state: usize, action: Action, reward: f64, next_state: usize, done: bool) {
+    pub fn update(
+        &mut self,
+        state: usize,
+        action: Action,
+        reward: f64,
+        next_state: usize,
+        done: bool,
+    ) {
         let future = if done { 0.0 } else { self.max_q(next_state) };
         let target = reward + self.gamma * future;
         let current = self.q_value(state, action);
@@ -131,7 +138,10 @@ mod tests {
         let before = agent.q_value(0, Action::Right);
         agent.update(0, Action::Right, 100.0, 1, true);
         let after = agent.q_value(0, Action::Right);
-        assert!(after > before, "Q-value should increase after positive reward");
+        assert!(
+            after > before,
+            "Q-value should increase after positive reward"
+        );
     }
 
     #[test]
@@ -140,7 +150,10 @@ mod tests {
         let before = agent.q_value(0, Action::Left);
         agent.update(0, Action::Left, -50.0, 0, true);
         let after = agent.q_value(0, Action::Left);
-        assert!(after < before, "Q-value should decrease after negative reward");
+        assert!(
+            after < before,
+            "Q-value should decrease after negative reward"
+        );
     }
 
     #[test]

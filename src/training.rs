@@ -1,8 +1,8 @@
 use std::fs::File;
 use std::io::{BufWriter, Write};
 
-use rand::SeedableRng;
-use rand::rngs::StdRng; // deterministic RNG so runs are reproducible
+use rand::rngs::StdRng;
+use rand::SeedableRng; // deterministic RNG so runs are reproducible
 
 use crate::agent::Agent;
 use crate::environment::Environment;
@@ -105,7 +105,8 @@ pub fn print_learning_curve(stats: &[EpisodeStats], window: usize) {
     println!("{}", "-".repeat(42));
     for chunk in stats.chunks(window) {
         let last = chunk.last().unwrap();
-        let avg_reward: f64 = chunk.iter().map(|s| s.total_reward).sum::<f64>() / chunk.len() as f64;
+        let avg_reward: f64 =
+            chunk.iter().map(|s| s.total_reward).sum::<f64>() / chunk.len() as f64;
         println!(
             "{:<10} {:<14.2} {:<8} {:<8.4}",
             last.episode, avg_reward, last.steps, last.epsilon

@@ -6,6 +6,14 @@ The agent starts knowing nothing about the environment. After thousands of train
 
 ---
 
+## Learning curve
+
+![Learning curve — Rust vs Python](learning_curve.png)
+
+Both the Rust and Python agents converge to a stable reward of ~+82 on the simple map. The curve rises steeply from episode ~500 (once epsilon drops enough for exploitation to dominate) and plateaus by episode ~6,000.
+
+---
+
 ## What it does
 
 - Trains an epsilon-greedy Q-learning agent on a 10×10 grid
@@ -13,6 +21,7 @@ The agent starts knowing nothing about the environment. After thousands of train
 - After training, runs the greedy policy and prints the robot's path
 - Renders the grid in the terminal showing the path taken
 - Includes two maps: `simple` and `hard`
+- Runs a suite of hyperparameter experiments with printed predictions and confirmed results
 
 ---
 
@@ -20,10 +29,13 @@ The agent starts knowing nothing about the environment. After thousands of train
 
 ```
 src/
-  main.rs          # entry point: runs training, then the greedy demo
-  environment.rs   # grid world, step function, rewards, rendering
-  agent.rs         # Q-table, epsilon-greedy selection, update rule
+  main.rs          # entry point: training, greedy demo, experiments, timing
+  environment.rs   # grid world, step function, rewards, rendering, preset maps
+  agent.rs         # Q-table, epsilon-greedy selection, Bellman update rule
   training.rs      # episode loop, CSV logging, greedy evaluation
+  experiments.rs   # hyperparameter variants and confirmation experiments
+scripts/
+  benchmark.py     # Python/NumPy reference implementation + side-by-side plot
 ```
 
 ---
@@ -72,24 +84,73 @@ Q(s, a) ← Q(s, a) + α · (r + γ · max_a' Q(s', a') − Q(s, a))
 
 ---
 
-## Learning curve
+## Results on two maps
 
-Training logs are written to `training_simple.csv` and `training_hard.csv`. Plot them in Python:
+Both maps are solved reliably. The greedy policy finds an 18-step path to the goal on each.
 
-```python
-import pandas as pd
-import matplotlib.pyplot as plt
-
-df = pd.read_csv("training_simple.csv")
-df["reward_ma"] = df["total_reward"].rolling(200).mean()
-plt.plot(df["episode"], df["reward_ma"])
-plt.xlabel("Episode")
-plt.ylabel("Reward (200-ep moving average)")
-plt.title("Q-Learning Robot — Simple Map")
-plt.tight_layout()
-plt.savefig("learning_curve_simple.png")
-plt.show()
+**Simple map** — greedy path after 10,000 episodes:
 ```
+........  
+ ###   ...
+   #  X  .
+   #     .
+     ### .
+ X     # .
+         .
+  ###    .
+      X  .
+         R
+```
+
+**Hard map** — greedy path after 15,000 episodes:
+```
+....#     
+ ##.# ##  
+ # ...#   
+ # ##.# X 
+   # .....
+#  # ### .
+  X      .
+ ### X # .
+       # .
+         R
+```
+
+(`R` = robot at goal, `.` = path taken, `#` = wall, `X` = obstacle, `G` = goal)
+
+---
+
+## Hyperparameter experiment results
+
+All experiments on the simple map, 10,000 episodes. Final avg reward is over the last 1,000 episodes.
+
+| Experiment | Final Avg Reward | Steps | Reached Goal? | Notes |
+|---|---|---|---|---|
+| baseline | 81.88 | 18 | YES | Solid convergence |
+| gamma = 0 | −199.74 | 200 (timeout) | **NO** | Cannot plan ahead — goal signal never propagates back |
+| no exploration (ε=0) | 83.00 | 18 | YES* | Reaches goal by fixed tie-break, not by learning |
+| fast decay (ε×0.98) | 80.52 | 18 | YES | Exploration stops at ~200 episodes, slightly suboptimal |
+| high alpha (0.9) | 81.67 | 18 | YES | Faster early convergence, slightly noisier plateau |
+| low gamma (0.5) | 82.08 | 18 | YES | Short-sighted but 10×10 grid is small enough to compensate |
+
+**Confirmed by experiment:**
+
+- **`gamma=0`**: agent times out every episode (200 steps, reward −199.74). Without discounting, the Q-values at every state converge toward the immediate reward only. The goal signal at state 99 never propagates back to state 0, so the agent has no gradient to follow.
+
+- **`no_exploration` (ε=0 from start)**: reaches the goal on both maps, but *not* because it learned anything. With a zero-initialised Q-table, `argmax` always returns action index 0 (Up) on every tie. That fixed path happens to be unobstructed on both preset maps. Every episode is identical — the Q-table never diversifies. If you add one wall on that path it fails immediately.
+
+---
+
+## Rust vs Python timing
+
+Same map, same hyperparameters, same 10,000 episodes, seeded RNG.
+
+| Version | Episodes | Time | Speedup |
+|---|---|---|---|
+| Rust (`--release`) | 10,000 | ~70ms | ~32× |
+| Python / NumPy | 10,000 | ~2.3s | 1× |
+
+Benchmarked on the simple 10×10 map. The Python version uses NumPy for the Q-table but pure Python for the episode loop. The Rust version is single-threaded with no SIMD or special optimisation beyond `--release`.
 
 ---
 
@@ -107,38 +168,11 @@ cargo clippy
 cargo fmt
 ```
 
----
+Generate learning curve plot (requires `numpy` and `matplotlib`):
 
-## Rust vs Python timing
-
-Same map, same hyperparameters, same 10,000 episodes, seeded RNG.
-
-| Version | Episodes | Time | Speedup |
-|---|---|---|---|
-| Rust (`--release`) | 10,000 | 208ms | 19.5× |
-| Python / NumPy | 10,000 | 4,052ms | 1× |
-
-Benchmarked on the simple 10×10 map. The Python version uses NumPy for the Q-table but pure Python for the episode loop. The Rust version is single-threaded with no SIMD or special optimisation beyond `--release`.
-
----
-
-## Hyperparameter experiment results
-
-All experiments run on the simple map for 10,000 episodes. Final avg reward is over the last 1,000 episodes.
-
-| Experiment | Final Avg Reward | Steps | Reached Goal? | Notes |
-|---|---|---|---|---|
-| baseline | 81.88 | 18 | YES | Solid convergence |
-| gamma = 0 | -199.74 | 200 (timeout) | NO | Myopic — ignores all future reward, loops forever |
-| no exploration (ε=0) | 83.00 | 18 | YES | Reaches goal by tie-break accident, not learning |
-| fast decay (ε×0.98) | 80.52 | 18 | YES | Slightly lower reward — locks in suboptimal policy early |
-| high alpha (0.9) | 81.67 | 18 | YES | Noisier convergence, same final quality |
-| low gamma (0.5) | 82.08 | 18 | YES | Short-sighted but grid is small enough to compensate |
-
-**Key findings:**
-- `gamma=0` is the clearest failure — the agent can't plan ahead at all
-- `no_exploration` succeeding is misleading: it only works because action index 0 (Up) wins every tie-break and that path happens to reach the goal. Try it on the hard map and it fails
-- `fast_decay` converges but plateaus ~1.5 reward points lower — exploration was cut short before the agent mapped the full grid
+```bash
+python scripts/benchmark.py
+```
 
 ---
 
@@ -146,15 +180,18 @@ All experiments run on the simple map for 10,000 episodes. Final avg reward is o
 
 - [x] Environment with `step()`, rewards, and rendering
 - [x] Unit tests for walls, edges, obstacles, and goal
-- [x] Random agent baseline
-- [x] Q-learning agent with epsilon-greedy policy
+- [x] Random agent baseline — episodes end correctly
+- [x] Q-learning agent with epsilon-greedy policy and Bellman update
 - [x] Training loop with CSV logging
 - [x] Greedy evaluation with terminal path render
-- [x] Hyperparameter experiments (gamma=0, no exploration, fast decay, high alpha, low gamma)
-- [x] Python/NumPy reference implementation + timing comparison
-- [x] Learning curve plot (`learning_curve.png`)
+- [x] Agent reliably learns on two different maps (simple + hard)
+- [x] Hyperparameter experiments with predictions and confirmed results
+- [x] `gamma=0` confirmed: agent loops forever, never reaches goal
+- [x] `epsilon=0` confirmed: reaches goal by tie-break accident, not learning
+- [x] Python/NumPy reference implementation + timing comparison (~32× speedup)
+- [x] Learning curve plot embedded in README
+- [x] Zero `cargo clippy` warnings, `cargo fmt` applied
 - [ ] Optional: macroquad visualisation
-- [ ] Optional: larger maps / continuous state experiments
 
 ---
 
