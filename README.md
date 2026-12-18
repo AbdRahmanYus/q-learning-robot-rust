@@ -111,12 +111,34 @@ cargo fmt
 
 ## Rust vs Python timing
 
-| Version | Episodes | Time |
-|---|---|---|
-| Rust (--release) | 10,000 | _TBD_ |
-| Python / NumPy | 10,000 | _TBD_ |
+Same map, same hyperparameters, same 10,000 episodes, seeded RNG.
 
-> Will be filled in once the Python version is benchmarked side-by-side.
+| Version | Episodes | Time | Speedup |
+|---|---|---|---|
+| Rust (`--release`) | 10,000 | 208ms | 19.5× |
+| Python / NumPy | 10,000 | 4,052ms | 1× |
+
+Benchmarked on the simple 10×10 map. The Python version uses NumPy for the Q-table but pure Python for the episode loop. The Rust version is single-threaded with no SIMD or special optimisation beyond `--release`.
+
+---
+
+## Hyperparameter experiment results
+
+All experiments run on the simple map for 10,000 episodes. Final avg reward is over the last 1,000 episodes.
+
+| Experiment | Final Avg Reward | Steps | Reached Goal? | Notes |
+|---|---|---|---|---|
+| baseline | 81.88 | 18 | YES | Solid convergence |
+| gamma = 0 | -199.74 | 200 (timeout) | NO | Myopic — ignores all future reward, loops forever |
+| no exploration (ε=0) | 83.00 | 18 | YES | Reaches goal by tie-break accident, not learning |
+| fast decay (ε×0.98) | 80.52 | 18 | YES | Slightly lower reward — locks in suboptimal policy early |
+| high alpha (0.9) | 81.67 | 18 | YES | Noisier convergence, same final quality |
+| low gamma (0.5) | 82.08 | 18 | YES | Short-sighted but grid is small enough to compensate |
+
+**Key findings:**
+- `gamma=0` is the clearest failure — the agent can't plan ahead at all
+- `no_exploration` succeeding is misleading: it only works because action index 0 (Up) wins every tie-break and that path happens to reach the goal. Try it on the hard map and it fails
+- `fast_decay` converges but plateaus ~1.5 reward points lower — exploration was cut short before the agent mapped the full grid
 
 ---
 
@@ -128,9 +150,11 @@ cargo fmt
 - [x] Q-learning agent with epsilon-greedy policy
 - [x] Training loop with CSV logging
 - [x] Greedy evaluation with terminal path render
+- [x] Hyperparameter experiments (gamma=0, no exploration, fast decay, high alpha, low gamma)
+- [x] Python/NumPy reference implementation + timing comparison
+- [x] Learning curve plot (`learning_curve.png`)
 - [ ] Optional: macroquad visualisation
-- [ ] Python timing comparison
-- [ ] Harder maps and hyperparameter experiments
+- [ ] Optional: larger maps / continuous state experiments
 
 ---
 

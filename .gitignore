@@ -7,6 +7,9 @@
 # CSV training logs (generated at runtime)
 *.csv
 
+# Generated plots (commit manually if you want them in the repo)
+learning_curve.png
+
 # VS Code
 .vscode/
 

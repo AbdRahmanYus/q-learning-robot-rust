@@ -1,6 +1,9 @@
 mod agent;
 mod environment;
+mod experiments;
 mod training;
+
+use std::time::Instant;
 
 use agent::Agent;
 use environment::{map_hard, map_simple};
@@ -10,19 +13,26 @@ fn main() {
     println!("=== Q-Learning Robot ===\n");
 
     // -----------------------------------------------------------------------
-    // Map 1: simple
+    // Map: Simple  (Milestone 3 — trained agent)
     // -----------------------------------------------------------------------
     println!("--- Map: Simple ---");
+    let t0 = Instant::now();
     run_experiment(
         &map_simple(),
         "simple",
-        10_000,  // episodes
-        200,     // max steps per episode
-        500,     // print curve every N episodes
+        10_000,
+        200,
+        500,
         "training_simple.csv",
     );
+    let simple_elapsed = t0.elapsed();
+    println!("  Training time: {:.2?}", simple_elapsed);
 
+    // -----------------------------------------------------------------------
+    // Map: Hard  (Milestone 3 — harder layout)
+    // -----------------------------------------------------------------------
     println!("\n\n--- Map: Hard ---");
+    let t1 = Instant::now();
     run_experiment(
         &map_hard(),
         "hard",
@@ -31,6 +41,34 @@ fn main() {
         1000,
         "training_hard.csv",
     );
+    let hard_elapsed = t1.elapsed();
+    println!("  Training time: {:.2?}", hard_elapsed);
+
+    // -----------------------------------------------------------------------
+    // Milestone 5 — Hyperparameter experiments
+    // -----------------------------------------------------------------------
+    println!("\n\n=== Hyperparameter Experiments (simple map) ===");
+    println!("Predicted outcomes:");
+    println!("  gamma=0        → agent is myopic, may reach goal but not via shortest path");
+    println!("  no_exploration → Q-table all zeros, tie-break locks in first path, likely fails");
+    println!("  fast_decay     → stops exploring too early, suboptimal or no policy");
+    println!("  high_alpha     → fast but noisy convergence");
+    println!("  low_gamma      → short-sighted, finds goal but not efficient path");
+    experiments::run_all(&map_simple());
+
+    // -----------------------------------------------------------------------
+    // Milestone 6 — Rust timing summary (Python comparison filled in README)
+    // -----------------------------------------------------------------------
+    println!("\n\n=== Timing Summary ===");
+    println!(
+        "  Simple map  10,000 episodes: {:.2?}",
+        simple_elapsed
+    );
+    println!(
+        "  Hard   map  15,000 episodes: {:.2?}",
+        hard_elapsed
+    );
+    println!("  (See README for Python/NumPy comparison)");
 }
 
 fn run_experiment(
@@ -43,11 +81,11 @@ fn run_experiment(
 ) {
     let mut agent = Agent::new(
         env.num_states(),
-        0.1,    // alpha  – learning rate
-        0.95,   // gamma  – discount factor
+        0.1,    // alpha
+        0.95,   // gamma
         1.0,    // epsilon start
-        0.05,   // epsilon floor
-        0.9995, // multiplicative decay per episode
+        0.05,   // epsilon min
+        0.9995, // epsilon decay
     );
 
     println!(
@@ -60,9 +98,6 @@ fn run_experiment(
 
     print_learning_curve(&stats, curve_window);
 
-    // -----------------------------------------------------------------------
-    // Greedy demo run
-    // -----------------------------------------------------------------------
     let (path, total_reward) = run_greedy(env, &agent, max_steps);
 
     println!(
