@@ -174,6 +174,33 @@ Generate learning curve plot (requires `numpy` and `matplotlib`):
 python scripts/benchmark.py
 ```
 
+**Optional macroquad visualisation** (animated window showing the robot moving):
+
+```bash
+cargo run --release --features visualise
+```
+
+> Requires the MSVC linker (`link.exe`) or a full MinGW-w64 toolchain with Windows import libraries. See setup notes below.
+
+### Visualiser setup
+
+The visualiser is gated behind the `visualise` feature flag and uses [macroquad 0.4](https://github.com/not-fl3/macroquad). It needs a linker that can resolve Windows system libraries (`imm32`, `opengl32`, etc.).
+
+**Option A — MSVC (recommended on Windows):**
+1. Open **Visual Studio Installer**, select "Visual Studio Build Tools", click **Modify**, check **"Desktop development with C++"**, and install.
+2. Switch Rust to the MSVC toolchain: `rustup default stable-x86_64-pc-windows-msvc`
+3. `cargo run --release --features visualise`
+
+**Option B — MSYS2/MinGW:**
+1. Install [MSYS2](https://www.msys2.org/)
+2. In the MSYS2 terminal: `pacman -S mingw-w64-x86_64-gcc`
+3. Add `C:\msys64\mingw64\bin` to your PATH
+4. `cargo run --release --features visualise`
+
+**Controls:**
+- `Space` — replay the path after the robot reaches the goal
+- `Esc` / `Q` — close the window
+
 ---
 
 ## Milestones
@@ -191,7 +218,7 @@ python scripts/benchmark.py
 - [x] Python/NumPy reference implementation + timing comparison (~32× speedup)
 - [x] Learning curve plot embedded in README
 - [x] Zero `cargo clippy` warnings, `cargo fmt` applied
-- [ ] Optional: macroquad visualisation
+- [x] Optional: macroquad visualisation written (`src/visualise.rs`, `--features visualise`)
 
 ---
 

@@ -5,3 +5,10 @@ edition = "2021"
 
 [dependencies]
 rand = { version = "0.8", features = ["std_rng"] }
+
+[dependencies.macroquad]
+version = "0.4"
+optional = true
+
+[features]
+visualise = ["macroquad"]
